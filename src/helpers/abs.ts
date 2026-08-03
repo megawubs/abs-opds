@@ -10,6 +10,17 @@ import { buildDownloadFilename, getDownloadMimeType } from './download.js'
 export const OPDS_CATEGORY_TYPES = ['all', 'recent', 'authors', 'narrators', 'genres', 'series'] as const
 export type OpdsCategory = (typeof OPDS_CATEGORY_TYPES)[number]
 
+/**
+ * Media types defined by OPDS 1.2. A feed whose entries link to other feeds is
+ * a navigation feed; one whose entries have acquisition links to actual
+ * publications is an acquisition feed. Strict clients rely on these to tell a
+ * catalog apart from arbitrary XML, so they are used both as the response
+ * Content-Type and as the `type` attribute of links pointing at a feed.
+ */
+export const OPDS_NAVIGATION_TYPE = 'application/atom+xml;profile=opds-catalog;kind=navigation'
+export const OPDS_ACQUISITION_TYPE = 'application/atom+xml;profile=opds-catalog;kind=acquisition'
+export const OPENSEARCH_DESCRIPTION_TYPE = 'application/opensearchdescription+xml'
+
 export function buildOPDSXMLSkeleton(
     id: string,
     title: string,
@@ -61,7 +72,7 @@ export function buildOPDSXMLSkeleton(
         // Search
         xml.ele('link', {
             rel: 'search',
-            type: 'application/opensearchdescription+xml',
+            type: OPENSEARCH_DESCRIPTION_TYPE,
             title: 'Search this library',
             href: `/opds/libraries/${library.id}/search-definition`
         })
@@ -98,14 +109,14 @@ export function buildOPDSXMLSkeleton(
         // First page link (start)
         xml.ele('link', {
             rel: 'start',
-            type: 'application/atom+xml;profile=opds-catalog;kind=navigation',
+            type: OPDS_NAVIGATION_TYPE,
             href: baseUrl
         })
 
         // First page link for paged feeds
         xml.ele('link', {
             rel: 'first',
-            type: 'application/atom+xml;profile=opds-catalog;kind=acquisition',
+            type: OPDS_ACQUISITION_TYPE,
             href: baseUrl
         })
 
@@ -114,7 +125,7 @@ export function buildOPDSXMLSkeleton(
             const prevPage = currentPage - 1
             xml.ele('link', {
                 rel: 'previous',
-                type: 'application/atom+xml;profile=opds-catalog;kind=acquisition',
+                type: OPDS_ACQUISITION_TYPE,
                 href: baseUrl + (prevPage > 0 ? `${separator}page=${prevPage}` : '')
             })
         }
@@ -124,7 +135,7 @@ export function buildOPDSXMLSkeleton(
             const nextPage = currentPage + 1
             xml.ele('link', {
                 rel: 'next',
-                type: 'application/atom+xml;profile=opds-catalog;kind=acquisition',
+                type: OPDS_ACQUISITION_TYPE,
                 href: baseUrl + `${separator}page=${nextPage}`
             })
         }
@@ -134,7 +145,7 @@ export function buildOPDSXMLSkeleton(
             const lastPage = totalPages - 1
             xml.ele('link', {
                 rel: 'last',
-                type: 'application/atom+xml;profile=opds-catalog;kind=acquisition',
+                type: OPDS_ACQUISITION_TYPE,
                 href: baseUrl + `${separator}page=${lastPage}`
             })
         }
@@ -155,7 +166,7 @@ export function buildLibraryEntries(libraries: Library[], user: InternalUser): X
             .ele('updated', new Date().toISOString())
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_NAVIGATION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${library.id}?categories=true`
             })
@@ -182,7 +193,7 @@ export function buildCategoryEntries(
             .ele('updated', new Date().toISOString())
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_ACQUISITION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}`
             })
@@ -196,7 +207,7 @@ export function buildCategoryEntries(
             .ele('updated', new Date().toISOString())
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_ACQUISITION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}?sort=recent`
             })
@@ -208,7 +219,7 @@ export function buildCategoryEntries(
             .ele('title', localize('category.authors', lang))
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_NAVIGATION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}/authors`
             })
@@ -220,7 +231,7 @@ export function buildCategoryEntries(
             .ele('title', localize('category.narrators', lang))
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_NAVIGATION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}/narrators`
             })
@@ -232,7 +243,7 @@ export function buildCategoryEntries(
             .ele('title', localize('category.genres', lang))
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_NAVIGATION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}/genres`
             })
@@ -244,7 +255,7 @@ export function buildCategoryEntries(
             .ele('title', localize('category.series', lang))
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_NAVIGATION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}/series`
             })
@@ -270,7 +281,7 @@ export function buildCardEntries(
             .ele('updated', new Date().toISOString())
             .up()
             .ele('link', {
-                type: 'application/atom+xml;profile=opds-catalog',
+                type: OPDS_ACQUISITION_TYPE,
                 rel: 'subsection',
                 href: `/opds/libraries/${libraryId}?name=${encodeURI(item)}&type=${type}`
             })
@@ -288,7 +299,7 @@ export function buildCustomCardEntries(items: { item: string; link: string }[]):
             .up()
             .ele('updated', new Date().toISOString())
             .up()
-            .ele('link', { type: 'application/atom+xml;profile=opds-catalog', rel: 'subsection', href: item.link })
+            .ele('link', { type: OPDS_NAVIGATION_TYPE, rel: 'subsection', href: item.link })
             .up()
     })
 }
@@ -379,7 +390,7 @@ export function buildSearchDefinition(id: string | string[], user: InternalUser)
         .ele('Description', 'Search for books in Audiobookshelf')
         .up()
         .ele('Url', {
-            type: 'application/atom+xml;profile=opds-catalog;kind=acquisition',
+            type: OPDS_ACQUISITION_TYPE,
             template: `/opds/libraries/${id}?q={searchTerms}&amp;author={atom:author}&amp;title={atom:title}`
         })
         .up()

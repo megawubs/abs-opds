@@ -9,7 +9,10 @@ import {
     buildLibraryEntries,
     buildOPDSXMLSkeleton,
     buildSearchDefinition,
+    OPDS_ACQUISITION_TYPE,
     OPDS_CATEGORY_TYPES,
+    OPDS_NAVIGATION_TYPE,
+    OPENSEARCH_DESCRIPTION_TYPE,
     type OpdsCategory
 } from './helpers/abs.js'
 import { apiCall, downloadItemFromAudiobookshelf, loginToAudiobookshelf, proxyToAudiobookshelf } from './helpers/api.js'
@@ -260,6 +263,15 @@ const sortItemsByTitle = (items: LibraryItem[]): void => {
     items.sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }))
 }
 
+/**
+ * A feed's kind cannot be derived from the document itself, so every route
+ * states which one it serves. Sending plain application/xml here makes strict
+ * OPDS clients treat the response as arbitrary XML rather than a catalog.
+ */
+const sendNavigationFeed = (res: Response, feed: string): Response => res.type(OPDS_NAVIGATION_TYPE).send(feed)
+
+const sendAcquisitionFeed = (res: Response, feed: string): Response => res.type(OPDS_ACQUISITION_TYPE).send(feed)
+
 app.get('/opds', authenticateUser, async (req: Request, res: Response) => {
     const user = req.user!
 
@@ -285,18 +297,18 @@ app.get('/opds', authenticateUser, async (req: Request, res: Response) => {
     //Skip listing libraries if only a single library is visible.
     if (visibleLibraries.length === 1) {
         const library = visibleLibraries[0]
-        return res
-            .type('application/xml')
-            .send(
-                buildOPDSXMLSkeleton(
-                    `urn:uuid:${library.id}`,
-                    `Categories`,
-                    buildCategoryEntries(library.id, user, req.headers['accept-language'], enabledOPDSCategories)
-                )
+        return sendNavigationFeed(
+            res,
+            buildOPDSXMLSkeleton(
+                `urn:uuid:${library.id}`,
+                `Categories`,
+                buildCategoryEntries(library.id, user, req.headers['accept-language'], enabledOPDSCategories)
             )
+        )
     }
 
-    res.type('application/xml').send(
+    sendNavigationFeed(
+        res,
         buildOPDSXMLSkeleton(
             hash('sha1', user.name),
             `${user.name}'s Libraries`,
@@ -314,7 +326,8 @@ app.get('/opds/libraries/:libraryId', authenticateUser, async (req: Request, res
     }
 
     if (req.query.categories) {
-        res.type('application/xml').send(
+        sendNavigationFeed(
+            res,
             buildOPDSXMLSkeleton(
                 `urn:uuid:${req.params.libraryId}`,
                 `Categories`,
@@ -414,7 +427,8 @@ app.get('/opds/libraries/:libraryId', authenticateUser, async (req: Request, res
     const paginatedItems = parsedItems.slice(startIndex, endIndex)
     const endOfPage = endIndex >= parsedItems.length
 
-    res.type('application/xml').send(
+    sendAcquisitionFeed(
+        res,
         buildOPDSXMLSkeleton(
             `urn:uuid:${req.params.libraryId}`,
             `${library.name}`,
@@ -435,7 +449,7 @@ app.get('/opds/libraries/:libraryId/search-definition', authenticateUser, async 
         return
     }
 
-    res.type('application/xml').send(buildSearchDefinition(req.params.libraryId, user))
+    res.type(OPENSEARCH_DESCRIPTION_TYPE).send(buildSearchDefinition(req.params.libraryId, user))
 })
 
 app.get('/opds/libraries/:libraryId/:type', authenticateUser, async (req: Request, res: Response) => {
@@ -516,7 +530,8 @@ app.get('/opds/libraries/:libraryId/:type', authenticateUser, async (req: Reques
             })
         )
 
-        res.type('application/xml').send(
+        sendNavigationFeed(
+            res,
             buildOPDSXMLSkeleton(
                 `urn:uuid:${req.params.libraryId}`,
                 `${library.name}`,
@@ -533,7 +548,8 @@ app.get('/opds/libraries/:libraryId/:type', authenticateUser, async (req: Reques
         })
     }
 
-    res.type('application/xml').send(
+    sendNavigationFeed(
+        res,
         buildOPDSXMLSkeleton(
             `urn:uuid:${req.params.libraryId}`,
             `${library.name}`,
